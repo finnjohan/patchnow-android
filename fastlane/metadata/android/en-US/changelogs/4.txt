@@ -1,0 +1,1 @@
+Linux kernel vulnerabilities that give local root (like Dirty Wrap, Copy Fail and Dirty Frag) are now shown when exploit code is public, they are exploited or CERT-SE mentions them. "Act now" on Normal and Broad, "Watch" on Strict unless they are exploited.

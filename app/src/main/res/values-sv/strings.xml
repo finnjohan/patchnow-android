@@ -24,6 +24,7 @@
     <string name="section_watch">Bevaka</string>
     <string name="section_handled">Åtgärdat</string>
     <string name="chip_exploited">Utnyttjas</string>
+    <string name="chip_local_root">Lokal root</string>
     <string name="chip_ransomware">Ransomware</string>
     <string name="chip_new">NY</string>
     <string name="mark_handled">Markera som åtgärdad</string>
@@ -53,6 +54,8 @@
     <string name="reason_ransomware">Används i ransomware-attacker</string>
     <string name="reason_epss">EPSS %1$d %% – stor risk att den utnyttjas inom 30 dagar</string>
     <string name="reason_certsecrit">CERT-SE varnar för den</string>
+    <string name="reason_kernellpe">Lokal root i Linux-kärnan – exploitkod är publik (CISA: proof of concept)</string>
+    <string name="reason_kernellpeactive">Lokal root i Linux-kärnan – den utnyttjas</string>
     <string name="reason_certse_item">CERT-SE har gått ut med en varning om en kritisk sårbarhet</string>
     <string name="reason_certse">Nämns av CERT-SE</string>
     <string name="fact_platform">Plattform</string>

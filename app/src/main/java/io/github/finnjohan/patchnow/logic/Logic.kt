@@ -40,7 +40,8 @@ data class Nvd(
     val cvss: Double, val vector: String, val version: String, val desc: String, val published: String,
     val ssvc: Map<String, String>, val cpes: List<String>,
     val kevAdded: String, val kevDue: String, val kevName: String, val kevAction: String,
-    val sw: List<String> = emptyList()   // CPE:ns target_sw, t.ex. "drupal" för Drupal-moduler
+    val sw: List<String> = emptyList(),  // CPE:ns target_sw, t.ex. "drupal" för Drupal-moduler
+    val lpe: Boolean = false             // lokal root i Linux-kärnan med exploit (hämtad för sig)
 )
 
 data class Epss(val epss: Double, val pct: Double)
@@ -105,6 +106,13 @@ fun nvdKevChangesUrl(fromMs: Long, nowMs: Long): String =
 // Nya CVE:er med CVSS 3 = CRITICAL, publicerade de senaste `days` dagarna.
 fun nvdRecentUrl(nowMs: Long, days: Int): String =
     "$NVD_URL?cvssV3Severity=CRITICAL&noRejected&pubStartDate=${nvdDate(nowMs - days * DAY_MS)}&pubEndDate=${nvdDate(nowMs)}"
+
+// Linux-kärnans CNA (kernel.org). Lokala rootbuggar får sällan CVSS 9, så de hämtas för sig:
+// höga från kärnans CNA som ändrats (CISA lägger till CVSS och SSVC i efterhand).
+const val KERNEL_CNA = "416baaa9-dc9f-4396-8d5f-8c081fb06d67"
+const val KERNEL_DAYS = 10
+fun nvdKernelUrl(fromMs: Long, nowMs: Long): String =
+    "$NVD_URL?sourceIdentifier=$KERNEL_CNA&cvssV3Severity=HIGH&noRejected&lastModStartDate=${nvdDate(fromMs)}&lastModEndDate=${nvdDate(nowMs)}"
 
 fun nvdRecentChangesUrl(fromMs: Long, nowMs: Long): String =
     "$NVD_URL?cvssV3Severity=CRITICAL&noRejected&lastModStartDate=${nvdDate(fromMs)}&lastModEndDate=${nvdDate(nowMs)}"
@@ -316,7 +324,7 @@ private val TXT_WINDOWS = Regex("\\b(windows|exchange server|sharepoint|sql serv
 private val TXT_LINUX = Regex("\\b(linux|kernel|red hat|rhel|debian|ubuntu|suse|glibc|sudo|systemd|polkit|openssh|xz utils)\\b")
 private val TXT_VIRT = Regex("\\b(esxi|vcenter|vsphere|proxmox|xenserver|citrix hypervisor)\\b")
 
-fun platformOf(kind: String, vendor: String, product: String, name: String, cpes: List<String>): String {
+fun platformOf(kind: String, vendor: String, product: String, name: String, cpes: List<String>, desc: String = ""): String {
     if (cpes.isNotEmpty()) {
         if (cpes.any { CPE_WINDOWS.containsMatchIn(it) }) return "windows"
         if (cpes.any { CPE_KERNEL.containsMatchIn(it) }) return "linux"
@@ -340,6 +348,7 @@ fun platformOf(kind: String, vendor: String, product: String, name: String, cpes
         if (nClient > 0) return "client"
         if (nDistro > 0) return "linux"
     }
+    if (KERNEL_DESC.containsMatchIn(desc)) return "linux"   // kärnans CNA, inga CPE:er än
     val text = "$vendor $product $name".lowercase()
     return when {
         TXT_VIRT.containsMatchIn(text) -> "virt"
@@ -351,7 +360,53 @@ fun platformOf(kind: String, vendor: String, product: String, name: String, cpes
     }
 }
 
-fun platformOf(it: Item): String = platformOf(it.kind, it.vendor, it.product, it.name, it.cpes)
+fun platformOf(it: Item): String = platformOf(it.kind, it.vendor, it.product, it.name, it.cpes, it.desc)
+
+// ---- Lokal root i Linux-kärnan ------------------------------------------------
+// Som Dirty Wrap, Copy Fail och Dirty Frag: lokala, CVSS 7–8, ofta inte i KEV,
+// men med publik exploit som ger root på vanliga installationer.
+
+private val KERNEL_DESC = Regex("^\\s*in the linux kernel\\b", RegexOption.IGNORE_CASE)
+private val KERNEL_SUBSYS = Regex("resolved:\\s*\\n\\s*([\\w./-]{1,24}):")
+
+fun isLinuxKernel(kind: String, vendor: String, product: String, desc: String, cpes: List<String>): Boolean =
+    cpes.any { it.startsWith("o:linux:linux_kernel") } || KERNEL_DESC.containsMatchIn(desc) ||
+        (kind == "cve" && Regex("\\blinux kernel\\b").containsMatchIn("$vendor $product".lowercase()))
+
+// Lokal sårbarhet som ger full kontroll (C:H och I:H), eller utan poäng men SSVC "total".
+fun localRoot(vector: String, ssvc: Map<String, String>): Boolean =
+    if (vector.isNotEmpty()) vector.contains("AV:L") && vector.contains("C:H") && vector.contains("I:H")
+    else ssvc["technicalImpact"] == "total"
+
+// "" | "poc" | "active"
+fun exploitSignal(kev: Boolean, ssvc: Map<String, String>, certse: Boolean): String {
+    val e = ssvc["exploitation"] ?: ""
+    return when {
+        kev || e == "active" -> "active"
+        e == "poc" || certse -> "poc"
+        else -> ""
+    }
+}
+
+fun kernelLpe(kind: String, vendor: String, product: String, desc: String, cpes: List<String>, vector: String,
+              ssvc: Map<String, String>, cvss: Double, kev: Boolean, certse: Boolean): String {
+    if (kind != "cve" || !isLinuxKernel(kind, vendor, product, desc, cpes) || !localRoot(vector, ssvc)) return ""
+    if (cvss >= 0 && cvss < 7.0) return ""
+    return exploitSignal(kev, ssvc, certse)
+}
+
+fun kernelLpe(it: Item): String = kernelLpe(it.kind, it.vendor, it.product, it.desc, it.cpes, it.vector, it.ssvc,
+    it.cvss, it.kev != null, it.certse.isNotEmpty())
+
+// Behåller bara kärnposter som är lokal root med exploit (så att cachen hålls liten).
+fun keepKernel(nvd: Map<String, Nvd>): Map<String, Nvd> {
+    val out = LinkedHashMap<String, Nvd>()
+    for ((id, n) in nvd) {
+        if (kernelLpe("cve", "", "", n.desc, n.cpes, n.vector, n.ssvc, n.cvss, n.kevAdded.isNotEmpty(), false).isNotEmpty())
+            out[id] = n.copy(lpe = true)
+    }
+    return out
+}
 
 // ---- Sammanslagning och bedömning --------------------------------------------
 
@@ -396,7 +451,8 @@ fun merge(kev: List<Kev>, nvd: Map<String, Nvd>, epss: Map<String, Epss>, feed: 
             add(id, "", "", "", "", KevInfo(n.kevAdded, n.kevDue, false, n.kevAction), parseDay(n.kevAdded))
         } else {
             val pub = parseTime(n.published)
-            if (pub != 0L && recentSinceMs > 0 && pub < recentSinceMs) continue
+            val limit = if (n.lpe) feedSinceMs else recentSinceMs
+            if (pub != 0L && limit > 0 && pub < limit) continue
             add(id, "", "", "", "", null, pub)
         }
     }
@@ -552,6 +608,14 @@ fun evaluate(it: Item, level: String, sw: String = ""): Evaluation {
             else -> 0
         }
     }
+    // Lokal root i Linux-kärnan med publik exploit: kritisk på Normal och Bred,
+    // på Strikt bara om den utnyttjas (KEV eller SSVC "active"), annars bevaka.
+    val lpe = kernelLpe(it)
+    if (lpe.isNotEmpty()) {
+        r.add(if (lpe == "active") "kernellpeactive" else "kernellpe")
+        if (level != "strict" || lpe == "active") tier = 2
+        else if (tier < 1) tier = 1
+    }
     // Program du kör: utnyttjad, CVSS 9+ eller CERT-SE varnar = kritiskt
     if (sw.isNotEmpty() && (it.kev != null || (scored && it.cvss >= 9.0) || (!scored && rceText) || certCrit)) tier = 2
     return Evaluation(tier, r)
@@ -600,6 +664,9 @@ fun title(it: Item): String {
     if (v.isEmpty() && p.isEmpty()) return when {
         it.name.isNotEmpty() -> it.name.removeSuffix(" Vulnerability")
         it.software.isNotEmpty() -> SOFTWARE_NAMES[it.software] ?: it.id
+        it.kind == "cve" && isLinuxKernel(it.kind, v, p, it.desc, it.cpes) ->
+            // "In the Linux kernel, … resolved:\n\ntls: set the copy cursor …" -> "Linux kernel (tls)"
+            "Linux kernel" + (KERNEL_SUBSYS.find(it.desc)?.let { m -> " (" + m.groupValues[1] + ")" } ?: "")
         else -> it.id
     }
     if (p.isEmpty() || p.lowercase() == v.lowercase()) return if (v.isNotEmpty()) v else p
@@ -644,7 +711,7 @@ fun nvdToJson(map: Map<String, Nvd>): String {
         o.put(id, JSONObject().put("cvss", n.cvss).put("vector", n.vector).put("version", n.version)
             .put("desc", n.desc).put("published", n.published).put("ssvc", s).put("cpes", JSONArray(n.cpes))
             .put("kevAdded", n.kevAdded).put("kevDue", n.kevDue).put("kevName", n.kevName).put("kevAction", n.kevAction)
-            .put("sw", JSONArray(n.sw)))
+            .put("sw", JSONArray(n.sw)).put("lpe", n.lpe))
     }
     return o.toString()
 }
@@ -662,7 +729,7 @@ fun nvdFromJson(text: String): Map<String, Nvd> {
         out[id] = Nvd(n.optDouble("cvss", -1.0), n.optString("vector"), n.optString("version"), n.optString("desc"),
             n.optString("published"), ssvc, (0 until ca.length()).map { ca.getString(it) },
             n.optString("kevAdded"), n.optString("kevDue"), n.optString("kevName"), n.optString("kevAction"),
-            (0 until sa.length()).map { sa.getString(it) })
+            (0 until sa.length()).map { sa.getString(it) }, n.optBoolean("lpe", false))
     }
     return out
 }

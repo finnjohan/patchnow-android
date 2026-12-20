@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.0
+- Local root in the Linux kernel: kernel vulnerabilities that give local root (like Dirty Wrap, Copy Fail and Dirty Frag) are shown when exploit code is public (CISA SSVC "proof of concept"), they are in CISA KEV or CERT-SE mentions them. "Act now" on Normal and Broad, "Watch" on Strict unless they are exploited. Fetched separately from NVD (high-severity CVEs from the kernel CNA), since they rarely get CVSS 9.
+
 ## 1.2.0
 - More programs under "Software you run": VMware vSphere (ESX, vCenter, Cloud Foundation, NSX, Aria, VMware Tools), Proxmox (VE, Backup Server), MySQL/MariaDB, Jenkins (including plugins) and GitLab. VMware Spring/Tanzu/Horizon and Workstation/Fusion on their own are not counted, and neither are MySQL Connectors or SQL injections in web apps that mention MySQL.
 

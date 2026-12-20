@@ -1,0 +1,1 @@
+Sårbarheter i Linux-kärnan som ger lokal root (som Dirty Wrap, Copy Fail och Dirty Frag) visas nu när exploitkod är publik, när de utnyttjas eller när CERT-SE nämner dem. "Åtgärda nu" på Normal och Bred, "Bevaka" på Strikt om de inte utnyttjas.

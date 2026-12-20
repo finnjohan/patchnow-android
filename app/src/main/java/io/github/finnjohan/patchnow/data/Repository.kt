@@ -30,6 +30,9 @@ import io.github.finnjohan.patchnow.logic.mergeNvd
 import io.github.finnjohan.patchnow.logic.nvdFromJson
 import io.github.finnjohan.patchnow.logic.nvdKevChangesUrl
 import io.github.finnjohan.patchnow.logic.nvdKevUrl
+import io.github.finnjohan.patchnow.logic.KERNEL_DAYS
+import io.github.finnjohan.patchnow.logic.keepKernel
+import io.github.finnjohan.patchnow.logic.nvdKernelUrl
 import io.github.finnjohan.patchnow.logic.nvdRecentChangesUrl
 import io.github.finnjohan.patchnow.logic.nvdRecentUrl
 import io.github.finnjohan.patchnow.logic.nvdToJson
@@ -72,6 +75,7 @@ class Repository(private val context: Context, val demo: Boolean) {
     private var kevList: List<Kev> = emptyList()
     private var nvdKev: Map<String, Nvd> = emptyMap()
     private var nvdRecent: Map<String, Nvd> = emptyMap()
+    private var nvdKernel: Map<String, Nvd> = emptyMap()   // lokala rootbuggar i Linux-kärnan med exploit
     private var epssMap: Map<String, Epss> = emptyMap()
     private var feedList: List<FeedItem> = emptyList()
 
@@ -92,6 +96,7 @@ class Repository(private val context: Context, val demo: Boolean) {
         try { read("kev.json")?.let { kevList = kevFromJson(it) } } catch (e: Exception) { }
         try { read("nvdKev.json")?.let { nvdKev = nvdFromJson(it) } } catch (e: Exception) { }
         try { read("nvdRecent.json")?.let { nvdRecent = nvdFromJson(it) } } catch (e: Exception) { }
+        try { read("nvdKernel.json")?.let { nvdKernel = nvdFromJson(it) } } catch (e: Exception) { }
         try { read("epss.json")?.let { epssMap = epssFromJson(it) } } catch (e: Exception) { }
         try { read("certse.json")?.let { feedList = feedFromJson(it) } } catch (e: Exception) { }
         prefs.prune(now())
@@ -174,14 +179,28 @@ class Repository(private val context: Context, val demo: Boolean) {
             } catch (e: Exception) { errors["nvd"] = "server" }
         } else errors["nvd"] = errorKind(r.status)
 
-        // 4. CERT-SE
+        // 4. NVD: lokala rootbuggar i Linux-kärnan (höga från kärnans CNA som ändrats).
+        //    Hela fönstret om det gått mer än en vecka, annars ändringar sedan sist.
+        val kernelSince = t - s.windowDays * DAY_MS
+        val kernelFull = prefs.nvdKernelAt == 0L || t - prefs.nvdKernelAt > 7 * DAY_MS
+        r = httpGet(nvdKernelUrl(if (kernelFull) t - KERNEL_DAYS * DAY_MS else prefs.nvdKernelAt - 3_600_000, t))
+        if (r.status == 200) {
+            try {
+                val fresh = keepKernel(parseNvd(r.body))
+                nvdKernel = mergeNvd(if (kernelFull) emptyMap() else nvdKernel, fresh, kernelSince)
+                prefs.nvdKernelAt = t
+                write("nvdKernel.json", nvdToJson(nvdKernel))
+            } catch (e: Exception) { errors["nvd"] = "server" }
+        } else errors["nvd"] = errorKind(r.status)
+
+        // 5. CERT-SE
         r = httpGet(CERTSE_URL)
         if (r.status == 200) {
             try { feedList = parseFeed(r.body); write("certse.json", feedToJson(feedList)) }
             catch (e: Exception) { errors["certse"] = "server" }
         } else errors["certse"] = errorKind(r.status)
 
-        // 5. EPSS för det som kan bli kritiskt
+        // 6. EPSS för det som kan bli kritiskt
         val fresh = HashMap<String, Epss>()
         for (u in epssUrls(epssCandidates(kevInWindow(s), combinedNvd(s)))) {
             r = httpGet(u)
@@ -208,6 +227,7 @@ class Repository(private val context: Context, val demo: Boolean) {
     private fun combinedNvd(s: Settings): Map<String, Nvd> {
         val since = dayKey(now() - s.windowDays * DAY_MS)
         val out = LinkedHashMap<String, Nvd>(nvdRecent)
+        for ((id, n) in nvdKernel) if (!out.containsKey(id)) out[id] = n
         for ((id, n) in nvdKev) {
             if (n.kevAdded.isNotEmpty() && n.kevAdded < since) continue
             out[id] = n

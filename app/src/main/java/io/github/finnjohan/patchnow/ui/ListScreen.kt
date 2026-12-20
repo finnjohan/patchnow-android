@@ -273,6 +273,7 @@ private fun AlertRow(it: Item, onOpen: (String) -> Unit, onHandled: (String, Boo
                         if (it.kind == "certse") Chip("CERT-SE", tint)
                         if (it.software.isNotEmpty()) Chip(SOFTWARE_SHORT[it.software] ?: it.software, tint)
                         platformShort(it.platform)?.let { p -> Chip(p, grey) }
+                        if (it.reasons.any { r -> r.startsWith("kernellpe") }) Chip(stringResource(R.string.chip_local_root), tint)
                         if (it.cvss >= 0) Chip("CVSS " + cvssText(it.cvss), if (it.cvss >= 9) tint else grey)
                         if (it.kev != null) Chip(stringResource(R.string.chip_exploited), tint)
                         if (it.kev?.ransomware == true) Chip(stringResource(R.string.chip_ransomware), tint)

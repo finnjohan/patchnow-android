@@ -26,6 +26,7 @@
     <string name="section_watch">Keep an eye on</string>
     <string name="section_handled">Handled</string>
     <string name="chip_exploited">Exploited</string>
+    <string name="chip_local_root">Local root</string>
     <string name="chip_ransomware">Ransomware</string>
     <string name="chip_new">NEW</string>
     <string name="mark_handled">Mark as handled</string>
@@ -55,6 +56,8 @@
     <string name="reason_ransomware">Used in ransomware campaigns</string>
     <string name="reason_epss">EPSS %1$d %% – high probability of exploitation in the next 30 days</string>
     <string name="reason_certsecrit">CERT-SE warns about it</string>
+    <string name="reason_kernellpe">Local root in the Linux kernel – exploit code is public (CISA: proof of concept)</string>
+    <string name="reason_kernellpeactive">Local root in the Linux kernel – it is being exploited</string>
     <string name="reason_certse_item">CERT-SE has published a warning about a critical vulnerability</string>
     <string name="reason_certse">Mentioned by CERT-SE</string>
     <string name="fact_platform">Platform</string>

@@ -284,4 +284,64 @@ class LogicTest {
         val demo = assess(recentList(), "strict", emptySet(), emptySet(), all, setOf("apache", "nginx", "php")).items
         assertEquals(listOf("CVE-2024-38476", "CVE-2025-1974"), demo.filter { it.tier == 2 }.map { it.id }.sorted())
     }
+
+    // ---- 1.3.0: Lokal root i Linux-kärnan ------------------------------------------
+
+    private fun kernelItem(id: String, kev: KevInfo? = null, ssvc: Map<String, String>? = null,
+                           certse: MutableList<CertRef> = ArrayList(), cvss: Double? = null, vector: String? = null): Item {
+        val n = parseNvd(fixture("nvd-kernel.json")).getValue(id)
+        return Item("cve", id, "", "", "", n.desc, kev, cvss ?: n.cvss, vector ?: n.vector, n.version, ssvc ?: n.ssvc,
+            n.cpes, 0.009, 0.5, n.published, certse, emptyList(), nvdLink(id), 0)
+    }
+
+    @Test fun kernelLocalRoot() {
+        assertTrue(nvdKernelUrl(0, 1).contains("sourceIdentifier=416baaa9-dc9f-4396-8d5f-8c081fb06d67&cvssV3Severity=HIGH"))
+        val dw = kernelItem("CVE-2026-145930")                         // Dirty Wrap: 7,8 lokal, SSVC poc, inte KEV
+        assertEquals("poc", dw.ssvc["exploitation"])
+        assertEquals("poc", kernelLpe(dw))
+        assertEquals(2, evaluate(dw, "normal").tier)
+        assertEquals(2, evaluate(dw, "broad").tier)
+        assertEquals(1, evaluate(dw, "strict").tier)
+        assertTrue(evaluate(dw, "normal").reasons.contains("kernellpe"))
+        assertEquals("linux", platformOf(dw))
+        assertEquals("Linux kernel (tls)", title(dw))
+        val df = kernelItem("CVE-2026-43284")                          // Dirty Frag (ESP): poc
+        assertEquals(2, evaluate(df, "normal").tier)
+        assertEquals("Linux kernel (xfrm)", title(df))
+        val rx = kernelItem("CVE-2026-43500")                          // SSVC exploitation none
+        assertEquals("", kernelLpe(rx))
+        assertEquals(0, evaluate(rx, "broad").tier)
+        assertEquals("poc", kernelLpe(kernelItem("CVE-2026-43500", certse = mutableListOf(CertRef("x", "L", false)))))
+        // KEV/active (som Copy Fail) blir kritisk även på Strikt
+        val cf = kernelItem("CVE-2026-43500", kev = KevInfo("2026-05-01", "", false, ""),
+            ssvc = mapOf("exploitation" to "active", "automatable" to "no", "technicalImpact" to "total"))
+        assertEquals(2, evaluate(cf, "strict").tier)
+        assertTrue(evaluate(cf, "strict").reasons.contains("kernellpeactive"))
+        // Inte: DoS, annat än kärnan; utan CVSS men SSVC total räcker
+        assertEquals("", kernelLpe(kernelItem("CVE-2026-145930", cvss = 5.5, vector = "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:H")))
+        assertEquals("poc", kernelLpe(kernelItem("CVE-2026-145930", cvss = -1.0, vector = "")))
+        // keepKernel och cachen
+        val kept = keepKernel(parseNvd(fixture("nvd-kernel.json")))
+        assertEquals(listOf("CVE-2026-145930", "CVE-2026-43284"), kept.keys.sorted())
+        assertTrue(kept.values.all { it.lpe })
+        assertEquals(kept, nvdFromJson(nvdToJson(kept)))
+        // Hela fönstret (30 d), inte 10 d, och dolda när Linux är avstängt
+        val t0 = parseTime("2026-12-20T10:00:00.000")
+        val old = kept.mapValues { it.value.copy(published = "2026-12-01T00:00:00.000") }
+        val ml = merge(emptyList(), old, emptyMap(), emptyList(), t0 - 10 * DAY_MS, t0 - 30 * DAY_MS)
+        assertEquals(2, ml.size)
+        assertEquals(2, assess(ml, "normal", emptySet(), emptySet(), all).items.count { it.tier == 2 })
+        val ml2 = merge(emptyList(), old, emptyMap(), emptyList(), t0 - 10 * DAY_MS, t0 - 30 * DAY_MS)
+        assertTrue(assess(ml2, "normal", emptySet(), emptySet(), all + ("linux" to false)).items.isEmpty())
+    }
+
+    @Test fun nemesiis() {
+        val it = Item("cve", "CVE-2026-142748", "Microsoft", ".NET Framework", "",
+            "Improper control of generation of code ('code injection') in .NET Framework allows an unauthorized attacker to execute code over a network.",
+            KevInfo("2026-12-09", "", false, ""), 9.8, "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", "3.1",
+            mapOf("exploitation" to "active", "automatable" to "yes", "technicalImpact" to "total"),
+            listOf("a:microsoft:.net_framework", "a:siemens:desigo_cc"), 0.9, 0.99, "", ArrayList(), emptyList(), "", 0)
+        for (lv in listOf("strict", "normal", "broad")) assertEquals(2, evaluate(it, lv).tier)
+        assertEquals("apps", platformOf(it))
+    }
 }

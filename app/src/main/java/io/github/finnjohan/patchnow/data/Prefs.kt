@@ -105,6 +105,9 @@ class Prefs(context: Context, name: String) {
     var nvdRecentAt: Long
         get() = p.getLong("nvdRecentAt", 0)
         set(v) { p.edit().putLong("nvdRecentAt", v).apply() }
+    var nvdKernelAt: Long
+        get() = p.getLong("nvdKernelAt", 0)
+        set(v) { p.edit().putLong("nvdKernelAt", v).apply() }
     var fullAt: Long
         get() = p.getLong("fullAt", 0)
         set(v) { p.edit().putLong("fullAt", v).apply() }

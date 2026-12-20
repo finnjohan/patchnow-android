@@ -148,6 +148,8 @@ private fun reasonText(item: Item, key: String): String = when (key) {
     "ransomware" -> stringResource(R.string.reason_ransomware)
     "epss" -> stringResource(R.string.reason_epss, Math.round(item.epss * 100).toInt())
     "certsecrit" -> stringResource(R.string.reason_certsecrit)
+    "kernellpe" -> stringResource(R.string.reason_kernellpe)
+    "kernellpeactive" -> stringResource(R.string.reason_kernellpeactive)
     "certse" -> stringResource(if (item.kind == "certse") R.string.reason_certse_item else R.string.reason_certse)
     else -> key
 }
