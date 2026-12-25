@@ -477,14 +477,14 @@ fun merge(kev: List<Kev>, nvd: Map<String, Nvd>, epss: Map<String, Epss>, feed: 
 // Matchning: CPE (och target_sw) i första hand. Utan CPE: leverantör/produkt och beskrivning.
 
 val SOFTWARE = listOf("php", "drupal", "cakephp", "nginx", "java", "apache",
-    "vmware", "proxmox", "mysql", "jenkins", "gitlab")
+    "vmware", "proxmox", "mysql", "jenkins", "gitlab", "papercut")
 val SOFTWARE_NAMES = mapOf("php" to "PHP", "drupal" to "Drupal", "cakephp" to "CakePHP", "nginx" to "nginx",
     "java" to "Java (JDK/JRE)", "apache" to "Apache HTTP Server",
     "vmware" to "VMware vSphere (ESX, vCenter)", "proxmox" to "Proxmox (VE, Backup Server)",
-    "mysql" to "MySQL / MariaDB", "jenkins" to "Jenkins", "gitlab" to "GitLab")
+    "mysql" to "MySQL / MariaDB", "jenkins" to "Jenkins", "gitlab" to "GitLab", "papercut" to "PaperCut NG/MF")
 val SOFTWARE_SHORT = mapOf("php" to "PHP", "drupal" to "Drupal", "cakephp" to "CakePHP", "nginx" to "nginx",
     "java" to "Java", "apache" to "Apache httpd",
-    "vmware" to "VMware", "proxmox" to "Proxmox", "mysql" to "MySQL", "jenkins" to "Jenkins", "gitlab" to "GitLab")
+    "vmware" to "VMware", "proxmox" to "Proxmox", "mysql" to "MySQL", "jenkins" to "Jenkins", "gitlab" to "GitLab", "papercut" to "PaperCut")
 
 private val SW_CPE = mapOf(
     "php" to Regex("^a:php:php$"),
@@ -498,7 +498,8 @@ private val SW_CPE = mapOf(
     "proxmox" to Regex("^a:proxmox:"),
     "mysql" to Regex("^a:(oracle:mysql(_server)?$|mysql:mysql$|mariadb:mariadb$|percona:percona_server$)"),
     "jenkins" to Regex("^a:jenkins:"),
-    "gitlab" to Regex("^a:gitlab:")
+    "gitlab" to Regex("^a:gitlab:"),
+    "papercut" to Regex("^a:papercut:papercut_(ng|mf)")
 )
 private val SW_TARGET = mapOf("drupal" to Regex("^drupal"), "php" to Regex("^php$"), "jenkins" to Regex("^jenkins$"))
 // Leverantör + produkt (KEV) och CERT-SE-rubriker, i gemener
@@ -513,7 +514,8 @@ private val SW_NAME = mapOf(
     "proxmox" to Regex("\\bproxmox\\b"),
     "mysql" to Regex("\\bmysql\\b|\\bmariadb\\b"),
     "jenkins" to Regex("\\bjenkins\\b"),
-    "gitlab" to Regex("\\bgitlab\\b")
+    "gitlab" to Regex("\\bgitlab\\b"),
+    "papercut" to Regex("\\bpapercut\\b")
 )
 // Beskrivningen, i gemener (bara när NVD inte har listat produkterna än)
 private val SW_DESC = mapOf(
@@ -528,12 +530,15 @@ private val SW_DESC = mapOf(
     // "MySQL" i en SQL-injektion i en webbapp räcker inte
     "mysql" to Regex("\\b(oracle )?mysql server\\b|\\boracle mysql\\b|\\bmysql (versions?|before|prior to|through) ?\\d|\\bmysql \\d+\\.\\d+(\\.\\d+)?\\b|\\bmariadb (server|versions?|before|prior to|through|\\d)"),
     "jenkins" to Regex("\\bjenkins\\b"),
-    "gitlab" to Regex("\\bgitlab (ce|ee|community edition|enterprise edition|runner)\\b|\\bin gitlab\\b|\\bgitlab \\d+\\.\\d")
+    "gitlab" to Regex("\\bgitlab (ce|ee|community edition|enterprise edition|runner)\\b|\\bin gitlab\\b|\\bgitlab \\d+\\.\\d"),
+    "papercut" to Regex("\\bpapercut (ng|mf)\\b|\\bpapercut ng/mf\\b")
 )
 // Undantag för namn och beskrivning (CPE är redan exakt)
 private val SW_NOT = mapOf(
     "vmware" to Regex("\\b(spring|tanzu|horizon|workspace one|airwatch|carbon black|greenplum|rabbitmq|salt ?stack|gemfire)\\b|^(?!.*\\b(esxi?|vcenter|vsphere|cloud foundation)\\b).*\\b(workstation|fusion)\\b"),
     "gitlab" to Regex("\\bjenkins\\b|\\bplugin\\b"),
+    // Molntjänsterna berörs inte av server-sårbarheterna i NG/MF
+    "papercut" to Regex("\\bpapercut (hive|pocket)\\b"),
     "mysql" to Regex("\\b(connector|workbench|mysql router|mysql shell|enterprise monitor|phpmyadmin)\\b|\\bsql injection\\b")
 )
 private fun excluded(k: String, text: String): Boolean = SW_NOT[k]?.containsMatchIn(text) == true

@@ -1,0 +1,1 @@
+PaperCut NG/MF under "Program du kör": kritiska sårbarheter (CVSS 9+) i det visas och ger notis direkt, även innan någon utnyttjar dem.

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.4.0
+- PaperCut NG/MF under "Software you run". Critical vulnerabilities (CVSS 9+) in it are shown and notified at once, even before anyone exploits them. PaperCut Hive, Pocket and Mobility Print are not counted.
+
 ## 1.3.0
 - Local root in the Linux kernel: kernel vulnerabilities that give local root (like Dirty Wrap, Copy Fail and Dirty Frag) are shown when exploit code is public (CISA SSVC "proof of concept"), they are in CISA KEV or CERT-SE mentions them. "Act now" on Normal and Broad, "Watch" on Strict unless they are exploited. Fetched separately from NVD (high-severity CVEs from the kernel CNA), since they rarely get CVSS 9.
 

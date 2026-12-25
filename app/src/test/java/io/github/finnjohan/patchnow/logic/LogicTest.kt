@@ -231,7 +231,7 @@ class LogicTest {
             ArrayList(), emptyList(), "C", 0)
 
     @Test fun moreSoftwareMatching() {
-        assertEquals(11, SOFTWARE.size)
+        assertEquals(12, SOFTWARE.size)
         assertTrue(SOFTWARE.all { SOFTWARE_NAMES.containsKey(it) && SOFTWARE_SHORT.containsKey(it) })
         val r = recentList().associateBy { it.id }
         assertEquals("vmware", softwareOf(r.getValue("CVE-2024-38812"), swAll))     // vCenter, CPE
@@ -343,5 +343,22 @@ class LogicTest {
             listOf("a:microsoft:.net_framework", "a:siemens:desigo_cc"), 0.9, 0.99, "", ArrayList(), emptyList(), "", 0)
         for (lv in listOf("strict", "normal", "broad")) assertEquals(2, evaluate(it, lv).tier)
         assertEquals("apps", platformOf(it))
+    }
+
+    // ---- 1.4.0: PaperCut NG/MF -----------------------------------------------------
+
+    @Test fun papercut() {
+        val pc = recentList().first { it.id == "CVE-2023-39143" }                // 9,8, inte KEV
+        assertEquals("papercut", softwareOf(pc, swAll))
+        for (lv in listOf("strict", "normal", "broad")) assertEquals(2, evaluate(pc, lv, "papercut").tier)
+        assertEquals(0, evaluate(pc, "normal").tier)
+        assertEquals("papercut", softwareOf(named("PaperCut", "PaperCut NG/MF"), swAll))
+        assertEquals("papercut", softwareOf(certse("Kritisk sårbarhet i PaperCut NG och MF"), swAll))
+        assertEquals("papercut", softwareOf(named("", "", desc = "An improper access control vulnerability exists in the web management interface of PaperCut MF and PaperCut NG."), swAll))
+        assertEquals("", softwareOf(named("PaperCut", "PaperCut Hive"), swAll))
+        assertEquals("", softwareOf(named("", "", listOf("a:papercut:papercut_mobility_print"), "x"), setOf("papercut")))
+        // Demo (Apache, nginx, PHP) påverkas inte
+        val demo = assess(recentList(), "strict", emptySet(), emptySet(), all, setOf("apache", "nginx", "php")).items
+        assertEquals(listOf("CVE-2024-38476", "CVE-2025-1974"), demo.filter { it.tier == 2 }.map { it.id }.sorted())
     }
 }
